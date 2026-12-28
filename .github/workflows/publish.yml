@@ -26,15 +26,21 @@ jobs:
         run: |
           set -euo pipefail
           pick=""; best=0
+          mkdir -p out
           for f in *.zip; do
             [ -f "$f" ] || continue
-            t=$(git log -1 --format=%ct -- "$f")
-            if [ "${t:-0}" -ge "$best" ]; then best=$t; pick="$f"; fi
+            if unzip -Z1 "$f" | grep -x 'index.html' >/dev/null; then
+              t=$(git log -1 --format=%ct -- "$f")
+              if [ "${t:-0}" -ge "$best" ]; then best=$t; pick="$f"; fi
+            else
+              unzip -q -o "$f" -d out
+            fi
           done
-          [ -n "$pick" ] || { echo "Upload the zip file first"; exit 1; }
-          mkdir -p out
+          [ -n "$pick" ] || { echo "Upload the site zip first"; exit 1; }
           unzip -q -o "$pick" -d out
           test -f out/index.html
+          n=$(find out/i -name '*.jpg' 2>/dev/null | wc -l)
+          echo "Pictures: $n of 5001" | tee -a "$GITHUB_STEP_SUMMARY"
           chmod -R a+rX out
       - uses: actions/upload-pages-artifact@v4
         with:
